@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>語文自學活動 - 醫療主題</title>
+    <style>
+        /* 強制套用全系統的楷書字體 */
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background-color: #000; color: #FFF;
+            font-family: "Kaiti TC", "BiauKai", "楷體-繁", "STKaiti", "標楷體", "DFKai-SB", serif !important;
+            overflow: hidden; touch-action: manipulation;
+        }
+
+        .screen {
+            display: none; position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            flex-direction: column; align-items: center; justify-content: center;
+            background-color: #000; z-index: 10;
+        }
+
+        .active { display: flex !important; }
+
+        .back-btn {
+            position: fixed; top: 20px; left: 20px;
+            background: #CC0000; color: white; border: 4px solid white;
+            padding: 10px 20px; font-size: 1.5rem; border-radius: 15px;
+            cursor: pointer; z-index: 9999;
+            font-family: inherit;
+        }
+
+        /* 主選單色彩 */
+        .menu-container { display: flex; width: 95%; height: 60%; gap: 20px; }
+        .menu-card {
+            flex: 1; border: 10px solid; border-radius: 40px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; background: #111;
+        }
+        .card-writing { border-color: #FFFF00; color: #FFFF00; }
+        .card-selection { border-color: #FF00FF; color: #FF00FF; }
+        .card-ebook { border-color: #00FFFF; color: #00FFFF; }
+
+        .menu-icon { font-size: 8rem; margin-bottom: 15px; }
+        .menu-label { font-size: 3.5rem; font-weight: bold; }
+
+        /* 寫字區域：適配 iPad 螢幕 */
+        #writing-wrapper { position: relative; width: 500px; height: 500px; background: #111; border: 5px solid #444; }
+        canvas { touch-action: none; }
+
+        /* 選詞二選一排版優化：字體極大化 */
+        .selection-container { display: flex; width: 95%; gap: 20px; height: 65%; }
+        .word-btn {
+            flex: 1; background: #222;
+            color: #FFFF00; border: 12px solid #FFFF00;
+            border-radius: 40px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; padding: 20px; box-sizing: border-box;
+        }
+        /* 圖片縮小，留出巨大空間給文字 */
+        .word-btn img { 
+            max-height: 40%; max-width: 90%; 
+            object-fit: contain; margin-bottom: 20px; 
+        }
+        /* 字體直接設定為極大值，並強制套用楷體 */
+        .word-btn span {
+            font-size: 8rem; /* 約 120px */
+            line-height: 1.1;
+            text-align: center;
+            font-weight: normal; 
+            font-family: inherit;
+        }
+
+        .controls { margin-top: 30px; display: flex; gap: 30px; z-index: 100; }
+        .btn-green {
+            background: #006600; color: #00FF00; border: 5px solid #00FF00;
+            padding: 15px 40px; font-size: 2.5rem; border-radius: 20px; cursor: pointer;
+            font-family: inherit;
+        }
+
+        #difficulty-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 1000;
+            flex-direction: column; align-items: center; justify-content: center; gap: 40px;
+        }
+        .diff-btn { width: 60%; padding: 40px; font-size: 4rem; border-radius: 30px; border: 10px solid #00FF00; background: #222; color: white; cursor: pointer; font-family: inherit;}
+
+        /* 全新讚賞特效：大星星 */
+        #reward-layer { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.7); z-index: 5000; 
+            flex-direction: column; align-items: center; justify-content: center; 
+        }
+        .reward-content {
+            font-size: 12rem; color: #FFD700;
+            text-shadow: 0 0 30px #FFFF00;
+            display: flex; flex-direction: column; align-items: center;
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        .reward-text { font-size: 5rem; color: #FFF; margin-top: 20px; text-shadow: 0 0 15px #FF00FF;}
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+    <button id="main-back" class="back-btn" style="display:none;" onclick="location.reload()">返回主頁</button>
+
+    <div id="screen-menu" class="screen active">
+        <h1 style="position:absolute; top:30px; font-size:4.5rem; color:#00FF00;">語文自學活動</h1>
+        <div class="menu-container">
+            <div class="menu-card card-writing" onclick="startWriting()">
+                <div class="menu-icon">✍️</div>
+                <div class="menu-label">寫字</div>
+            </div>
+            <div class="menu-card card-selection" onclick="showDifficulty()">
+                <div class="menu-icon">📖</div>
+                <div class="menu-label">選詞</div>
+            </div>
+            <div class="menu-card card-ebook" onclick="openEBook()">
+                <div class="menu-icon">📚</div>
+                <div class="menu-label">電子書</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="difficulty-overlay">
+        <h1 style="font-size:4rem; color:#FFFF00;">請選擇難度</h1>
+        <button class="diff-btn" onclick="startSelection('easy')">圖字卡 (易)</button>
+        <button class="diff-btn" onclick="startSelection('hard')" style="border-color:#FF00FF;">純字卡 (難)</button>
+    </div>
+
+    <div id="screen-writing" class="screen">
+        <div id="writing-wrapper"><canvas id="paint-canvas" width="500" height="500"></canvas></div>
+        <div class="controls">
+            <button class="btn-green" onclick="speakWriting()">👂 聽</button>
+            <button class="btn-green" style="background:#444; color:white;" onclick="nextWord()">下一個</button>
+        </div>
+    </div>
+
+    <div id="screen-selection" class="screen">
+        <div class="selection-container" id="selection-options"></div>
+        <div class="controls">
+            <button class="btn-green" onclick="speakSentence()">👂 聽</button>
+        </div>
+    </div>
+
+    <div id="reward-layer">
+        <div class="reward-content">
+            🌟
+            <div class="reward-text">好叻！</div>
+        </div>
+    </div>
+
+    <script>
+        const writingList = ["生", "病", "痊", "癒"];
+
+        const quizList = [
+            { w: "打針", img: "打針.jpg", s: "我不怕打針。" },
+            { w: "候診室", img: "候診室.jpg", s: "我們在候診室等候。" },
+            { w: "診症室", img: "診症室.jpg", s: "醫生在診症室看病。" },
+            { w: "量體溫", img: "量體溫.jpg", s: "護士幫我量體溫。" },
+            { w: "檢查", img: "檢查.jpg", s: "醫生替我做身體檢查。" },
+            { w: "藥丸", img: "藥丸.jpg", s: "生病要按時吃藥丸。" },
+            { w: "藥水", img: "藥水.jpg", s: "護士給我喝藥水。" },
+            { w: "護士", img: "護士.jpg", s: "護士在醫院照顧病人。" },
+            { w: "醫生", img: "醫生.png", s: "醫生為病人診症。" },
+            { w: "痊癒", img: "痊癒.jpg", s: "我的病終於痊癒了。" }
+        ];
+
+        let curW = 0, curS = 0, isProcessing = false, gameMode = 'easy';
+        const synth = window.speechSynthesis;
+
+        function openEBook() {
+            window.open("https://www.canva.com/design/DAHCfRUtRcI/UE7l2aB9gBNbZxOHZ_7dLQ/edit?utm_content=DAHCfRUtRcI&utm_campaign=designshare&utm_medium=link2&utm_source=sharebutton", "_blank");
+        }
+
+        function speak(t, callback) {
+            synth.cancel();
+            const n = new SpeechSynthesisUtterance(t);
+            n.lang = 'zh-HK'; n.rate = 0.5;
+            if (callback) n.onend = callback;
+            synth.speak(n);
+        }
+
+        function startWriting() {
+            document.getElementById('screen-menu').classList.remove('active');
+            document.getElementById('main-back').style.display = 'block';
+            document.getElementById('screen-writing').classList.add('active');
+            curW = 0; setupCanvas(); renderWriting();
+        }
+
+        function showDifficulty() { document.getElementById('difficulty-overlay').style.display = 'flex'; }
+
+        function startSelection(mode) {
+            gameMode = mode;
+            document.getElementById('difficulty-overlay').style.display = 'none';
+            document.getElementById('screen-menu').classList.remove('active');
+            document.getElementById('main-back').style.display = 'block';
+            document.getElementById('screen-selection').classList.add('active');
+            curS = 0; renderSelection();
+        }
+
+        // 全新星星讚賞動畫
+        function playRewardEffect(callback) {
+            const reward = document.getElementById('reward-layer');
+            reward.style.display = 'flex';
+            
+            // 重新觸發 CSS 動畫
+            const content = reward.querySelector('.reward-content');
+            content.style.animation = 'none';
+            content.offsetHeight; /* 觸發重繪 */
+            content.style.animation = null;
+
+            speak("好叻啊答啱。");
+
+            setTimeout(() => { 
+                reward.style.display = 'none'; 
+                if(callback) callback(); 
+            }, 2000);
+        }
+
+        // --- 寫字功能 ---
+        const canvas = document.getElementById('paint-canvas');
+        const ctx = canvas.getContext('2d');
+        let painting = false;
+
+        function setupCanvas() {
+            const getPos = e => {
+                const r = canvas.getBoundingClientRect();
+                return [(e.clientX || e.touches[0].clientX) - r.left, (e.clientY || e.touches[0].clientY) - r.top];
+            };
+            
+            canvas.addEventListener('touchstart', e => {
+                painting = true; ctx.beginPath();
+                const [x,y] = getPos(e); ctx.moveTo(x,y);
+                ctx.strokeStyle = "#FF0000"; ctx.lineWidth = 18; ctx.lineCap = "round";
+                e.preventDefault(); 
+            }, {passive: false});
+
+            canvas.addEventListener('touchmove', e => {
+                if(!painting) return;
+                const [x,y] = getPos(e); ctx.lineTo(x,y); ctx.stroke();
+                e.preventDefault();
+            }, {passive: false});
+
+            window.addEventListener('touchend', () => painting = false);
+            
+            canvas.onmousedown = e => {
+                painting = true; ctx.beginPath();
+                const [x,y] = getPos(e); ctx.moveTo(x,y);
+                ctx.strokeStyle = "#FF0000"; ctx.lineWidth = 18; ctx.lineCap = "round";
+            };
+            canvas.onmousemove = e => {
+                if(!painting) return;
+                const [x,y] = getPos(e); ctx.lineTo(x,y); ctx.stroke();
+            };
+            window.onmouseup = () => painting = false;
+        }
+
+        function renderWriting() {
+            ctx.clearRect(0,0,500,500);
+            const currentChar = writingList[curW];
+            ctx.font = '450px "Kaiti TC", "BiauKai", "楷體-繁", "STKaiti", "標楷體", "DFKai-SB", serif'; 
+            ctx.fillStyle = "#FFFFFF";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(currentChar, 250, 260); 
+            speakWriting();
+        }
+
+        function speakWriting() { 
+            const currentChar = writingList[curW];
+            speak(currentChar + "。" + currentChar + "。" + currentChar + "。"); 
+        }
+
+        function nextWord() {
+            if(isProcessing) return; 
+            isProcessing = true;
+            playRewardEffect(() => {
+                curW = (curW + 1) % writingList.length;
+                renderWriting();
+                isProcessing = false;
+            });
+        }
+
+        // --- 選詞二選一 ---
+        function renderSelection() {
+            isProcessing = false;
+            const q = quizList[curS];
+            const area = document.getElementById('selection-options');
+            area.innerHTML = '';
+            let wrongIdx;
+            do { wrongIdx = Math.floor(Math.random()*quizList.length); } while(wrongIdx === curS);
+            const options = [q, quizList[wrongIdx]].sort(() => Math.random()-0.5);
+
+            options.forEach(item => {
+                const b = document.createElement('button');
+                b.className = 'word-btn';
+                if(gameMode === 'easy') {
+                    const img = document.createElement('img');
+                    img.src = item.img; b.appendChild(img);
+                }
+                const txt = document.createElement('span');
+                txt.innerText = item.w; b.appendChild(txt);
+                b.onclick = () => {
+                    if(isProcessing) return;
+                    if(item.w === q.w) {
+                        isProcessing = true;
+                        playRewardEffect(() => { curS = (curS + 1) % quizList.length; renderSelection(); });
+                    } else { speak(item.w); }
+                };
+                area.appendChild(b);
+            });
+            speakSentence();
+        }
+
+        function speakSentence() { 
+            const q = quizList[curS];
+            speak(q.s + "。" + q.w + "。" + q.w + "。"); 
+        }
+    </script>
+</body>
+</html>
